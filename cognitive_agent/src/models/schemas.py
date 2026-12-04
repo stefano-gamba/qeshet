@@ -145,7 +145,23 @@ class HealthResponse(BaseModel):
 
 
 class PlanPrimitiveRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {
+                "primitive_type": "orbit",
+                "origin": {"lat": 45.0766, "lon": 7.5750, "alt_msl": 290.0},
+                "no_fly_zones": [],
+                "params": {
+                    "poi": {"lat": 45.0772, "lon": 7.5758, "alt_agl": 15.0},
+                    "radius_m": 25.0,
+                    "alt_agl": 35.0,
+                    "num_waypoints": 12,
+                    "speed_mps": 4.0,
+                },
+            }
+        },
+    )
 
     primitive_type: PrimitiveType
     origin: ReferenceOrigin = Field(default_factory=ReferenceOrigin)
@@ -154,7 +170,32 @@ class PlanPrimitiveRequest(BaseModel):
 
 
 class PlanChatRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {
+                "prompt": "Pianifica un'orbita elicoidale raggio 25m da quota 20m fino a 40m evitando le no-fly zones",
+                "origin": {"lat": 45.0766, "lon": 7.5750, "alt_msl": 290.0},
+                "poi": {"lat": 45.0774, "lon": 7.5750, "alt_agl": 15.0},
+                "polygon_wgs84": [],
+                "no_fly_zones": [
+                    {
+                        "id": "nfz-1",
+                        "name": "Zona Interdetta Centrale",
+                        "vertices_wgs84": [
+                            {"lat": 45.07685, "lon": 7.57480},
+                            {"lat": 45.07685, "lon": 7.57520},
+                            {"lat": 45.07710, "lon": 7.57520},
+                            {"lat": 45.07710, "lon": 7.57480},
+                        ],
+                        "min_alt_agl": 0.0,
+                        "max_alt_agl": 60.0,
+                    }
+                ],
+                "current_mission": None,
+            }
+        },
+    )
 
     prompt: str
     origin: ReferenceOrigin = Field(default_factory=ReferenceOrigin)
