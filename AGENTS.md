@@ -59,7 +59,7 @@ Sei progettato per eseguire lo sviluppo in modo **atomico, deterministico e priv
 | :--- | :--- | :--- | :--- | :--- |
 | **Contratti** | `docs/plan/00_ARCHITECTURE_AND_CONTRACTS.md` | Cross-Modulo | Documento di riferimento (sola lettura) | `LOCKED` |
 | **Fase 1** | `docs/plan/PHASE_01_ROS2_PHYSICS_SIM.md` | `drone_ros_ws/` | `colcon build && colcon test` + echo `/qeshet/telemetry_json` | `DONE` |
-| **Fase 2** | `docs/plan/PHASE_02_DETERMINISTIC_PLANNERS.md` | `cognitive_agent/` | `pytest tests/test_geo_and_planners.py -v` | `PENDING` |
+| **Fase 2** | `docs/plan/PHASE_02_DETERMINISTIC_PLANNERS.md` | `cognitive_agent/` | `pytest tests/test_geo_and_planners.py -v` | `DONE` |
 | **Fase 3** | `docs/plan/PHASE_03_LANGGRAPH_AND_API.md` | `cognitive_agent/` | `pytest tests/ -v` (Graph Dual-Mode + FastAPI + Mock ROS) | `PENDING` |
 | **Fase 4** | `docs/plan/PHASE_04_CESIUM_FRONTEND_STUDIO.md` | `web_dashboard/` | `npx tsc --noEmit && npm run test -- --run && npm run build` | `PENDING` |
 | **Fase 5** | `docs/plan/PHASE_05_INTEGRATION_AND_LIVE_DEMO.md` | Full-Stack & Docker | `./scripts/verify_e2e.sh` + Live Browser Check `:5173` | `PENDING` |
