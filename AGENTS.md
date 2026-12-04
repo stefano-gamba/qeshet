@@ -37,7 +37,7 @@ Sei progettato per eseguire lo sviluppo in modo **atomico, deterministico e priv
    - Prima di lanciare server o container in background, verifica sempre se le porte (`5173`, `8000`, `9090`, `8080`) sono già attive.
    - Non lanciare mai comandi distruttivi globali (`docker system prune`, `rm -rf` fuori dalle cartelle di build).
 6. **Checkpoint di Fine Fase**:
-   - Quando tutti i gate automatici della fase attiva passano (`exit code 0`), aggiorna lo stato della fase in `AGENTS.md` da `PENDING` / `IN_PROGRESS` a `DONE`, riassumi in 5 righe i file creati e i test superati, e **fermati** consigliando all'utente di eseguire `/compact` prima di avviare la fase successiva.
+   - Quando tutti i gate automatici della fase attiva passano (`exit code 0`), aggiorna lo stato della fase in `AGENTS.md` da `PENDING` / `IN_PROGRESS` a `DONE`, riassumi in 5 righe i file creati e i test superati, riporta i **2–3 comandi esatti per il test manuale interattivo dell'utente** (dalla sezione corrispondente di `docs/DEV_AND_TESTING_GUIDE.md`), e **fermati** consigliando all'utente di eseguire `/compact` prima di avviare la fase successiva.
 
 ---
 
@@ -58,7 +58,7 @@ Sei progettato per eseguire lo sviluppo in modo **atomico, deterministico e priv
 | Fase | Documento di Istruzioni | Modulo Target | Gate Finale Obbligatorio | Stato |
 | :--- | :--- | :--- | :--- | :--- |
 | **Contratti** | `docs/plan/00_ARCHITECTURE_AND_CONTRACTS.md` | Cross-Modulo | Documento di riferimento (sola lettura) | `LOCKED` |
-| **Fase 1** | `docs/plan/PHASE_01_ROS2_PHYSICS_SIM.md` | `drone_ros_ws/` | `colcon build && colcon test` + echo `/qeshet/telemetry_json` | `PENDING` |
+| **Fase 1** | `docs/plan/PHASE_01_ROS2_PHYSICS_SIM.md` | `drone_ros_ws/` | `colcon build && colcon test` + echo `/qeshet/telemetry_json` | `DONE` |
 | **Fase 2** | `docs/plan/PHASE_02_DETERMINISTIC_PLANNERS.md` | `cognitive_agent/` | `pytest tests/test_geo_and_planners.py -v` | `PENDING` |
 | **Fase 3** | `docs/plan/PHASE_03_LANGGRAPH_AND_API.md` | `cognitive_agent/` | `pytest tests/ -v` (Graph Dual-Mode + FastAPI + Mock ROS) | `PENDING` |
 | **Fase 4** | `docs/plan/PHASE_04_CESIUM_FRONTEND_STUDIO.md` | `web_dashboard/` | `npx tsc --noEmit && npm run test -- --run && npm run build` | `PENDING` |

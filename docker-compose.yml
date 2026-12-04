@@ -9,8 +9,12 @@ services:
     tty: true
     stdin_open: true
     ports:
-      # Esponiamo la porta 8080 per accedere all'interfaccia grafica tramite Browser
+      # Porta 9090 obbligatoria per rosbridge_websocket
+      - "9090:9090"
+      # Esponiamo la porta 8080 per accedere all'interfaccia grafica tramite Browser (opzionale)
       - "8080:8080"
+    environment:
+      - ENABLE_NOVNC=${ENABLE_NOVNC:-false}
     volumes:
       - ./drone_ros_ws/src:/ros2_ws/src
     network_mode: "bridge"
