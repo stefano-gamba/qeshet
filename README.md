@@ -1,35 +1,61 @@
-# qeshet 🌈
+# Qeshet
 
-## 🚀 Setup dell'Ambiente di Sviluppo (ROS 2 & Simulazione)
+Open-source modular platform for 3D autonomous UAV mission planning, cognitive guidance, and physics simulation.
 
-L'architettura del sistema robotico ("Sistema Nervoso") è basata su **ROS 2 Humble** e **Gazebo Ignition (Fortress)**. 
+## Architecture
 
-Per garantire la massima compatibilità cross-platform (inclusi macOS con chip Apple Silicon ARM64 e Windows) ed evitare complessi setup di X11 forwarding, l'intero ambiente grafico è containerizzato. L'interfaccia di Ubuntu, RViz2 e il simulatore Gazebo vengono renderizzati via software e resi disponibili direttamente tramite una comoda interfaccia Web (noVNC).
+Qeshet is split into three decoupled services communicating over frozen spatial (`WGS84 <-> ENU`) and JSON contracts:
 
-### Prerequisiti
-* [Docker](https://www.docker.com/products/docker-desktop/) installato e in esecuzione.
-* *Nota per utenti macOS/Windows:* Assicurarsi di aver allocato spazio sufficiente al disco virtuale di Docker (consigliati almeno 40GB) dalle impostazioni di Docker Desktop.
+| Module | Directory | Stack | Ports | Responsibility |
+| :--- | :--- | :--- | :--- | :--- |
+| **Physics Sim** | `drone_ros_ws/` | ROS 2 Humble, C++17, GTest, `rosbridge_server`, Gazebo Fortress | `:9090` (WS rosbridge), `:8080` (optional noVNC) | 3D ENU drone dynamics, battery model, 20 Hz telemetry (`/qeshet/telemetry_json`, `/qeshet/odom`, `/qeshet/battery`, `/qeshet/active_path`) |
+| **Cognitive Agent** | `cognitive_agent/` | Python 3.11, FastAPI, Pydantic v2, LangGraph Dual-Mode | `:8000` (REST + WS `/ws/telemetry`) | Deterministic planners (Orbit/Spiral, Boustrophedon Grid, Corridor), 3D A* NFZ avoidance, LangGraph Dual-Mode copilot, ROS bridge |
+| **Mission Studio 3D** | `web_dashboard/` | React 18, TypeScript, Vite, CesiumJS (Token-Free) | `:5173` (Web UI) | Token-free OpenStreetMap 3D globe, interactive waypoint/POI/NFZ editor, animated Mission Preview (`Free 3D`, `Chase`, `Gimbal POV`), AI Copilot, Live Flight HUD |
 
-### 1. Avvio del Container ROS 2
+## Quick Start (Full Stack via Docker Compose)
 
-Clona la repository e posizionati nella cartella principale. Avvia il container ROS 2 (il download e la prima compilazione richiederanno alcuni minuti):
+Prerequisites: [Docker](https://www.docker.com/products/docker-desktop/) running locally.
 
 ```bash
-# Avvia il container in background costruendo l'immagine
-docker-compose up -d --build drone_ros
+# Build and start all 3 services (drone_ros, cognitive_agent, web_dashboard)
+docker compose up -d --build
+
+# Run automated end-to-end smoke test (ROS 2 + Cognitive Agent + Web Dashboard)
+./scripts/verify_e2e.sh
 ```
 
-## Accesso alla Ground Control Station (Web GUI)
+### Access URLs
 
-Una volta che il container è in esecuzione, l'ambiente desktop virtuale è immediatamente disponibile.
-Apri il tuo browser (Chrome, Firefox, Safari) e vai all'indirizzo:
+- **Mission Studio 3D (Web UI)**: [http://localhost:5173](http://localhost:5173)
+- **Cognitive Agent API Docs (Swagger)**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Optional ROS 2 / RViz2 Desktop (noVNC)**: start with `ENABLE_NOVNC=true docker compose up -d` and open [http://localhost:8080/vnc.html](http://localhost:8080/vnc.html) (click **Connect**, no password required).
 
-👉 http://localhost:8080/vnc.html
+## Optional LLM Provider Configuration
 
-Clicca su Connect (non è richiesta alcuna password).
+By default, `cognitive_agent` runs with `LLM_PROVIDER=deterministic` (zero API keys required, 100% reproducible tool-calling). To enable an external or local LLM provider:
 
-Fai clic destro in un punto qualsiasi dello schermo grigio per aprire il menu del window manager (Fluxbox).
+```bash
+# Gemini
+LLM_PROVIDER=gemini GEMINI_API_KEY="your-key" docker compose up -d
 
-Seleziona Applications > Shells > Bash per aprire un terminale grafico.
+# OpenAI
+LLM_PROVIDER=openai OPENAI_API_KEY="your-key" docker compose up -d
 
-Da qui puoi lanciare i tool visivi come rviz2 o ign gazebo.
+# Local Ollama
+LLM_PROVIDER=ollama OLLAMA_BASE_URL="http://host.docker.internal:11434" docker compose up -d
+```
+
+The LLM never emits raw 3D coordinates: it exclusively invokes deterministic geometric planners and 3D A* NFZ routing tools.
+
+## Local Development & Tests
+
+```bash
+# 1. Frontend typecheck, unit tests (Vitest) & production build
+(cd web_dashboard && npx tsc --noEmit && npm run test -- --run && npm run build)
+
+# 2. Backend unit & API tests (Pytest)
+cognitive_agent/.venv/bin/pytest cognitive_agent/tests/ -v
+
+# 3. C++ physics unit tests inside ROS 2 container
+docker compose exec drone_ros bash -c "source /opt/ros/humble/setup.bash && cd /ros2_ws && colcon test --packages-select drone_core && colcon test-result --verbose"
+```

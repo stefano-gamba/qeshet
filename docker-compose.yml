@@ -1,28 +1,54 @@
-version: '3.8'
-
 services:
   drone_ros:
     build:
       context: ./drone_ros_ws
       dockerfile: Dockerfile
-    container_name: ros2_humble_dev
+    container_name: qeshet_drone_ros
     tty: true
     stdin_open: true
     ports:
-      # Porta 9090 obbligatoria per rosbridge_websocket
       - "9090:9090"
-      # Esponiamo la porta 8080 per accedere all'interfaccia grafica tramite Browser (opzionale)
       - "8080:8080"
     environment:
       - ENABLE_NOVNC=${ENABLE_NOVNC:-false}
     volumes:
       - ./drone_ros_ws/src:/ros2_ws/src
-    network_mode: "bridge"
+    networks:
+      - qeshet_net
 
-  # Puoi già predisporre gli altri servizi per farli comunicare nella stessa rete
-  # cognitive_agent:
-  #   build:
-  #     context: ./cognitive_agent
-  #     dockerfile: Dockerfile
-  #   container_name: cognitive_agent_brain
-  #   ...
+  cognitive_agent:
+    build:
+      context: ./cognitive_agent
+      dockerfile: Dockerfile
+    container_name: qeshet_cognitive_agent
+    ports:
+      - "8000:8000"
+    environment:
+      - ROSBRIDGE_URL=ws://drone_ros:9090
+      - LLM_PROVIDER=${LLM_PROVIDER:-deterministic}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    depends_on:
+      - drone_ros
+    networks:
+      - qeshet_net
+
+  web_dashboard:
+    build:
+      context: ./web_dashboard
+      dockerfile: Dockerfile
+    container_name: qeshet_web_dashboard
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_WS_URL=ws://localhost:8000/ws/telemetry
+    depends_on:
+      - cognitive_agent
+    networks:
+      - qeshet_net
+
+networks:
+  qeshet_net:
+    driver: bridge

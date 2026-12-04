@@ -3,7 +3,6 @@ import {
   Check,
   Crosshair,
   Hexagon,
-  MapPin,
   MousePointer2,
   Navigation,
   PlusCircle,
@@ -12,14 +11,26 @@ import {
   X,
 } from 'lucide-react';
 import { CesiumViewport } from './components/CesiumViewport';
+import { LiveFlightHud } from './components/LiveFlightHud';
+import { MissionPlannerSidebar } from './components/MissionPlannerSidebar';
 import { TimelinePreviewBar } from './components/TimelinePreviewBar';
 import { WaypointInspector } from './components/WaypointInspector';
+import { useTelemetrySocket } from './hooks/useTelemetrySocket';
+import {
+  executeMission,
+  getAgentHealth,
+  sendMissionCommand,
+  validateMission,
+  type HealthResponse,
+  type RuntimeCommandType,
+} from './services/agentApi';
 import type {
   CameraMode,
   DrawMode,
   MissionPlan,
   MissionWaypoint,
   NoFlyZone,
+  StudioMode,
 } from './types/mission';
 import { enuToWgs84 } from './utils/coordinates';
 import {
@@ -28,6 +39,12 @@ import {
   recomputeMissionStats,
 } from './utils/defaultMission';
 import { buildMissionTimeline, sampleMissionAtTime } from './utils/previewEngine';
+
+interface ToastNotification {
+  id: number;
+  message: string;
+  isError: boolean;
+}
 
 export function App() {
   const [mission, setMission] = useState<MissionPlan>(() => createDefaultMission());
@@ -42,11 +59,59 @@ export function App() {
     Array<{ lat: number; lon: number }>
   >([]);
 
-  // Mission Preview state
+  // Studio & Preview state
+  const [studioMode, setStudioMode] = useState<StudioMode>('PREVIEW');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [previewTimeSec, setPreviewTimeSec] = useState<number>(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [cameraMode, setCameraMode] = useState<CameraMode>('FREE_3D');
+
+  // Backend & ROS 2 Telemetry state
+  const { telemetry, wsConnected } = useTelemetrySocket();
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [isValidating, setIsValidating] = useState<boolean>(false);
+  const [isExecuting, setIsExecuting] = useState<boolean>(false);
+  const [toast, setToast] = useState<ToastNotification | null>(null);
+
+  const notify = useCallback((message: string, isError = false) => {
+    const id = Date.now();
+    setToast({ id, message, isError });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setToast((curr) => (curr && curr.id === toast.id ? null : curr));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  // Poll /api/v1/health every 4s
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await getAgentHealth();
+        if (active) {
+          setHealth(res);
+        }
+      } catch {
+        if (active) {
+          setHealth(null);
+        }
+      }
+    };
+    void poll();
+    const intervalId = window.setInterval(() => {
+      void poll();
+    }, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   const timeline = useMemo(() => buildMissionTimeline(mission), [mission]);
 
@@ -60,7 +125,7 @@ export function App() {
   // Smooth requestAnimationFrame preview playback loop
   const lastFrameRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!isPlaying || timeline.totalDurationSec <= 0) {
+    if (studioMode !== 'PREVIEW' || !isPlaying || timeline.totalDurationSec <= 0) {
       lastFrameRef.current = null;
       return;
     }
@@ -89,12 +154,30 @@ export function App() {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isPlaying, playbackSpeed, timeline.totalDurationSec]);
+  }, [studioMode, isPlaying, playbackSpeed, timeline.totalDurationSec]);
 
   const previewSample = useMemo(
     () => sampleMissionAtTime(mission, previewTimeSec),
     [mission, previewTimeSec]
   );
+
+  // Active 3D drone pose: LIVE ROS 2 telemetry when in LIVE mode, else Preview sample
+  const activeDronePose = useMemo(() => {
+    if (studioMode === 'LIVE' && telemetry !== null) {
+      return {
+        positionWgs84: telemetry.position_wgs84,
+        positionEnu: telemetry.position_enu,
+        headingDeg: telemetry.heading_deg,
+        gimbalPitchDeg: telemetry.gimbal_pitch_deg,
+      };
+    }
+    return {
+      positionWgs84: previewSample.positionWgs84,
+      positionEnu: previewSample.positionEnu,
+      headingDeg: previewSample.headingDeg,
+      gimbalPitchDeg: previewSample.gimbalPitchDeg,
+    };
+  }, [studioMode, telemetry, previewSample]);
 
   const selectedWaypoint = useMemo(
     () => mission.waypoints.find((w) => w.id === selectedWaypointId) ?? null,
@@ -110,6 +193,21 @@ export function App() {
           stats: recomputeMissionStats(next),
         };
       });
+    },
+    []
+  );
+
+  const handleMissionLoaded = useCallback(
+    (nextMission: MissionPlan, nextSurveyPoly?: Array<{ lat: number; lon: number }>) => {
+      setMission(nextMission);
+      setSelectedWaypointId(nextMission.waypoints[0]?.id ?? null);
+      if (nextSurveyPoly !== undefined) {
+        setSurveyPolygon(nextSurveyPoly);
+      }
+      setDraftPolygon([]);
+      setDrawMode('SELECT');
+      setIsPlaying(false);
+      setPreviewTimeSec(0);
     },
     []
   );
@@ -251,6 +349,7 @@ export function App() {
     setSurveyPolygon([]);
     setDraftPolygon([]);
     setDrawMode('SELECT');
+    setStudioMode('PREVIEW');
     setIsPlaying(false);
     setPreviewTimeSec(0);
     setCameraMode('FREE_3D');
@@ -260,6 +359,7 @@ export function App() {
     if (timeline.totalDurationSec <= 0) {
       return;
     }
+    setStudioMode('PREVIEW');
     setIsPlaying((playing) => {
       if (!playing && previewTimeSec >= timeline.totalDurationSec - 0.05) {
         setPreviewTimeSec(0);
@@ -273,6 +373,56 @@ export function App() {
     setDrawMode(nextMode);
   }, []);
 
+  const handleValidatePlan = useCallback(async () => {
+    if (isValidating) {
+      return;
+    }
+    setIsValidating(true);
+    try {
+      const validated = await validateMission(mission);
+      setMission(validated);
+      notify(
+        validated.stats.is_safe
+          ? `Plan validated: SAFE (${validated.stats.total_distance_m.toFixed(0)}m, ${validated.stats.estimated_battery_pct.toFixed(1)}% batt)`
+          : `Validation warnings: ${validated.stats.validation_warnings.length}`,
+        !validated.stats.is_safe
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Validation failed', true);
+    } finally {
+      setIsValidating(false);
+    }
+  }, [isValidating, mission, notify]);
+
+  const handleExecuteMission = useCallback(async () => {
+    if (isExecuting) {
+      return;
+    }
+    setIsExecuting(true);
+    try {
+      const res = await executeMission(mission, false);
+      setIsPlaying(false);
+      setStudioMode('LIVE');
+      notify(`Mission ${res.mission_id} sent to ROS 2 (${res.command}) — Live Mode active`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Mission execution failed', true);
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [isExecuting, mission, notify]);
+
+  const handleSendCommand = useCallback(
+    async (command: RuntimeCommandType) => {
+      try {
+        const res = await sendMissionCommand(command);
+        notify(`Sent flight command: ${res.command}`);
+      } catch (err) {
+        notify(err instanceof Error ? err.message : `Command ${command} failed`, true);
+      }
+    },
+    [notify]
+  );
+
   return (
     <div className="studio-root">
       <CesiumViewport
@@ -280,12 +430,7 @@ export function App() {
         selectedWaypointId={selectedWaypointId}
         drawMode={drawMode}
         cameraMode={cameraMode}
-        dronePose={{
-          positionWgs84: previewSample.positionWgs84,
-          positionEnu: previewSample.positionEnu,
-          headingDeg: previewSample.headingDeg,
-          gimbalPitchDeg: previewSample.gimbalPitchDeg,
-        }}
+        dronePose={activeDronePose}
         surveyPolygon={surveyPolygon}
         draftPolygon={draftPolygon}
         onSelectWaypoint={setSelectedWaypointId}
@@ -299,7 +444,7 @@ export function App() {
             <Navigation size={16} />
             <span>QESHET</span>
           </div>
-          <span className="brand-sub">3D Mission Studio • OpenStreetMap Token-Free</span>
+          <span className="brand-sub">3D Mission Studio • ROS 2 + AI Copilot</span>
         </div>
 
         <div className="toolbar-group">
@@ -358,12 +503,33 @@ export function App() {
             <span>Reset</span>
           </button>
         </div>
-
-        <div className={`status-pill ${mission.stats.is_safe ? 'safe' : 'unsafe'}`}>
-          <MapPin size={12} />
-          <span>{mission.stats.is_safe ? 'SAFE' : 'WARNING'}</span>
-        </div>
       </header>
+
+      {/* Live Flight Telemetry & ROS 2 Controls HUD */}
+      <LiveFlightHud
+        mission={mission}
+        studioMode={studioMode}
+        health={health}
+        wsConnected={wsConnected}
+        telemetry={telemetry}
+        isExecuting={isExecuting}
+        isValidating={isValidating}
+        onChangeStudioMode={(mode) => {
+          if (mode === 'LIVE') {
+            setIsPlaying(false);
+          }
+          setStudioMode(mode);
+        }}
+        onValidatePlan={() => {
+          void handleValidatePlan();
+        }}
+        onExecuteMission={() => {
+          void handleExecuteMission();
+        }}
+        onSendCommand={(cmd) => {
+          void handleSendCommand(cmd);
+        }}
+      />
 
       {/* Active Drawing Hint Banner */}
       {drawMode !== 'SELECT' && (
@@ -403,76 +569,22 @@ export function App() {
         </div>
       )}
 
-      {/* Left Panel: Mission Stats & Waypoint List */}
-      <aside className="left-panel glass-panel">
-        <div className="panel-header">
-          <span>{mission.name}</span>
+      {/* Status Toast */}
+      {toast && (
+        <div className={`toast-banner glass-panel ${toast.isError ? 'error' : 'info'}`}>
+          <span>{toast.message}</span>
         </div>
+      )}
 
-        <div className="stats-grid">
-          <div className="stat-card">
-            <span className="stat-label">Distance</span>
-            <span className="stat-value">{mission.stats.total_distance_m.toFixed(0)} m</span>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Duration</span>
-            <span className="stat-value">
-              {mission.stats.estimated_duration_sec.toFixed(0)} s
-            </span>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Max Alt</span>
-            <span className="stat-value">{mission.stats.max_alt_agl.toFixed(0)} m</span>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Est. Battery</span>
-            <span className="stat-value">
-              {mission.stats.estimated_battery_pct.toFixed(1)}%
-            </span>
-          </div>
-        </div>
-
-        {mission.stats.validation_warnings.length > 0 && (
-          <div className="warning-box">
-            {mission.stats.validation_warnings.map((w, i) => (
-              <div key={i}>{w}</div>
-            ))}
-          </div>
-        )}
-
-        <div className="panel-header" style={{ marginTop: 4 }}>
-          <span>Waypoints ({mission.waypoints.length})</span>
-        </div>
-
-        <div className="wp-list">
-          {mission.waypoints.map((wp) => (
-            <div
-              key={wp.id}
-              className={`wp-row ${wp.id === selectedWaypointId ? 'selected' : ''}`}
-              onClick={() => setSelectedWaypointId(wp.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  setSelectedWaypointId(wp.id);
-                }
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center' }}>
-                <span className="wp-index-badge">{wp.index + 1}</span>
-                <div>
-                  <strong>{wp.wgs84.alt_agl.toFixed(0)}m AGL</strong>
-                  <div className="muted-note">
-                    {wp.speed_mps.toFixed(1)} m/s • {wp.gimbal_pitch_deg}°
-                    {wp.hover_sec > 0 ? ` • ${wp.hover_sec}s` : ''}
-                  </div>
-                </div>
-              </div>
-              <span className="muted-note">{wp.heading_mode}</span>
-            </div>
-          ))}
-        </div>
-      </aside>
+      {/* Left Panel: AI Copilot, Parametric Generators & Demo Scenarios */}
+      <MissionPlannerSidebar
+        mission={mission}
+        selectedWaypointId={selectedWaypointId}
+        surveyPolygon={surveyPolygon}
+        onSelectWaypoint={setSelectedWaypointId}
+        onMissionLoaded={handleMissionLoaded}
+        onNotify={notify}
+      />
 
       {/* Right Panel: Selected Waypoint Inspector */}
       <WaypointInspector
@@ -497,10 +609,12 @@ export function App() {
         sample={previewSample}
         onTogglePlay={handleTogglePlay}
         onReset={() => {
+          setStudioMode('PREVIEW');
           setIsPlaying(false);
           setPreviewTimeSec(0);
         }}
         onSeek={(t) => {
+          setStudioMode('PREVIEW');
           setIsPlaying(false);
           setPreviewTimeSec(t);
         }}

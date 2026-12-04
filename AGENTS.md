@@ -62,4 +62,4 @@ Sei progettato per eseguire lo sviluppo in modo **atomico, deterministico e priv
 | **Fase 2** | `docs/plan/PHASE_02_DETERMINISTIC_PLANNERS.md` | `cognitive_agent/` | `pytest tests/test_geo_and_planners.py -v` | `DONE` |
 | **Fase 3** | `docs/plan/PHASE_03_LANGGRAPH_AND_API.md` | `cognitive_agent/` | `pytest tests/ -v` (Graph Dual-Mode + FastAPI + Mock ROS) | `DONE` |
 | **Fase 4** | `docs/plan/PHASE_04_CESIUM_FRONTEND_STUDIO.md` | `web_dashboard/` | `npx tsc --noEmit && npm run test -- --run && npm run build` | `DONE` |
-| **Fase 5** | `docs/plan/PHASE_05_INTEGRATION_AND_LIVE_DEMO.md` | Full-Stack & Docker | `./scripts/verify_e2e.sh` + Live Browser Check `:5173` | `PENDING` |
+| **Fase 5** | `docs/plan/PHASE_05_INTEGRATION_AND_LIVE_DEMO.md` | Full-Stack & Docker | `./scripts/verify_e2e.sh` + Live Browser Check `:5173` | `DONE` |

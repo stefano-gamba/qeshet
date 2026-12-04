@@ -188,13 +188,13 @@ body,
   color: #fda4af;
 }
 
-/* Left Panel: Mission Overview & Quick Primitives */
+/* Left Panel: Mission Planner Sidebar (Copilot / Generators / Scenarios) */
 .left-panel {
   position: absolute;
-  top: 68px;
+  top: 118px;
   left: 12px;
   bottom: 84px;
-  width: 280px;
+  width: 320px;
   z-index: 15;
   display: flex;
   flex-direction: column;
@@ -206,7 +206,7 @@ body,
 /* Right Panel: Waypoint Inspector */
 .right-panel {
   position: absolute;
-  top: 68px;
+  top: 118px;
   right: 12px;
   bottom: 84px;
   width: 300px;
@@ -347,7 +347,7 @@ body,
 
 .draw-hint-banner {
   position: absolute;
-  top: 68px;
+  top: 118px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 18;
@@ -415,4 +415,279 @@ body,
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.45;
+}
+
+
+/* Live Flight HUD */
+.live-hud {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  right: 12px;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  flex-wrap: wrap;
+}
+
+.hud-group,
+.hud-metrics,
+.hud-actions,
+.mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hud-metric {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 8px;
+  border-left: 1px solid var(--panel-border-subtle);
+}
+
+.hud-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.hud-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-value.state-flying {
+  color: var(--accent-green);
+}
+
+.hud-value.state-paused,
+.hud-value.state-rtl {
+  color: var(--accent-amber);
+}
+
+.hud-value.state-aborted {
+  color: var(--accent-red);
+}
+
+.status-pill.muted {
+  color: var(--text-muted);
+}
+
+.tool-btn.execute-btn {
+  border-color: rgba(16, 185, 129, 0.65);
+  background: rgba(16, 185, 129, 0.22);
+  color: #ecfdf5;
+  font-weight: 600;
+}
+
+.tool-btn.execute-btn:hover:not(:disabled) {
+  border-color: var(--accent-green);
+  background: rgba(16, 185, 129, 0.35);
+}
+
+/* Sidebar Tabs (Copilot / Generators / Scenarios) */
+.sidebar-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--panel-border-subtle);
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  background: var(--accent-cyan-soft);
+  color: #fff;
+}
+
+.tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* AI Copilot Chat */
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.chat-bubble {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  line-height: 1.4;
+  border: 1px solid var(--panel-border-subtle);
+}
+
+.chat-bubble.user {
+  background: rgba(34, 211, 238, 0.12);
+  border-color: rgba(34, 211, 238, 0.3);
+  align-self: flex-end;
+}
+
+.chat-bubble.assistant {
+  background: rgba(15, 23, 42, 0.75);
+  align-self: flex-start;
+}
+
+.tool-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.tool-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.16);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
+.tool-badge.mode {
+  background: rgba(45, 212, 191, 0.16);
+  border-color: rgba(45, 212, 191, 0.4);
+  color: var(--accent-teal);
+}
+
+.quick-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quick-prompt-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border-subtle);
+  background: rgba(15, 23, 42, 0.55);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.quick-prompt-chip:hover:not(:disabled) {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.chat-form {
+  display: flex;
+  gap: 6px;
+}
+
+/* Generators & Scenarios */
+.primitive-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.dual-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.full-width {
+  width: 100%;
+  justify-content: center;
+}
+
+.scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border-subtle);
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.scenario-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+/* Toast Notification */
+.toast-banner {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.toast-banner.info {
+  border-color: rgba(34, 211, 238, 0.5);
+  color: #e0f2fe;
+}
+
+.toast-banner.error {
+  border-color: rgba(244, 63, 94, 0.6);
+  color: #fecdd3;
+}
+
+.spin {
+  animation: qeshet-spin 0.9s linear infinite;
+}
+
+@keyframes qeshet-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
